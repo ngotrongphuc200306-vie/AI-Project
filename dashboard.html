@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đề tài S08: LoRA & QLoRA — Bảng điều khiển Thực nghiệm Trực quan (Nhóm 7 UEH)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-card: rgba(15, 23, 42, 0.85);
+      --bg-elevated: rgba(30, 41, 59, 0.72);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #2dd4bf;
+      --accent-3: #f59e0b;
+      --accent-4: #fb7185;
+      --accent-5: #a78bfa;
+      --grid: rgba(148, 163, 184, 0.12);
+      --shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+    }
+
+    [data-theme="light"] {
+      --bg: #f8fafc;
+      --bg-card: #ffffff;
+      --bg-elevated: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.1);
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #0d9488;
+      --accent-3: #d97706;
+      --accent-4: #e11d48;
+      --accent-5: #7c3aed;
+      --grid: rgba(15, 23, 42, 0.08);
+      --shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.11), transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(45, 212, 191, 0.09), transparent 36%);
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 20px;
+      padding: 28px 30px;
+      border-radius: 20px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+      margin-bottom: 24px;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      letter-spacing: 0.02em;
+    }
+
+    .badge.teal {
+      background: rgba(45, 212, 191, 0.14);
+      color: var(--accent-2);
+      border-color: rgba(45, 212, 191, 0.28);
+    }
+
+    h1 {
+      font-size: clamp(1.5rem, 2.6vw, 2.15rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.94rem;
+      max-width: 780px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 15px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text);
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: var(--accent);
+    }
+
+    .btn.primary {
+      background: linear-gradient(135deg, #0284c7, #0d9488);
+      color: #ffffff;
+      border: none;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--kpi-color, var(--accent));
+    }
+
+    .kpi-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.95rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--kpi-color, var(--accent));
+      margin-bottom: 4px;
+    }
+
+    .kpi-desc {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    /* Interactive Calculator */
+    .sim-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 26px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+
+    .sim-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .sim-controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 20px;
+      margin-bottom: 18px;
+    }
+
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .control-group label span {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .sim-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+    }
+
+    .sim-stat {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .sim-stat .s-lbl {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .sim-stat .s-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 960px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .card-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 310px;
+      width: 100%;
+    }
+
+    .pill-tabs {
+      display: inline-flex;
+      background: var(--bg-elevated);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .pill-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+
+    .pill-tab.active {
+      background: var(--accent);
+      color: #0b1120;
+    }
+
+    /* Tables */
+    .section-title {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin: 28px 0 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      box-shadow: var(--shadow);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: var(--bg-elevated);
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    td.mono { font-family: 'JetBrains Mono', monospace; }
+    td.num { text-align: right; font-family: 'JetBrains Mono', monospace; }
+    th.num { text-align: right; }
+
+    .tag-ok {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: rgba(45, 212, 191, 0.15);
+      color: var(--accent-2);
+    }
+
+    /* Figures Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
+    .fig-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+
+    .fig-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--accent);
+    }
+
+    .fig-card img {
+      width: 100%;
+      height: 220px;
+      object-fit: contain;
+      background: #ffffff;
+      padding: 10px;
+      display: block;
+    }
+
+    .fig-caption {
+      padding: 12px 16px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .fig-caption strong {
+      color: var(--text);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.88);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 24px;
+      cursor: zoom-out;
+    }
+
+    .lightbox.open { display: flex; }
+
+    .lightbox img {
+      max-width: 94vw;
+      max-height: 88vh;
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 12px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.84rem;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div>
+        <div class="badge-row">
+          <span class="badge">UEH · INF509042 · Nhóm 7</span>
+          <span class="badge teal">Đề tài S08: LoRA & QLoRA</span>
+          <span class="badge">GLUE/SST-2 · 9/9 Unit Tests OK</span>
+        </div>
+        <h1>Trực quan hóa Kết quả Thực nghiệm LoRA & QLoRA</h1>
+        <p class="subtitle">
+          GVHD: <strong>ThS. Hồ Thị Thanh Tuyến</strong> · Thành viên:
+          <strong>Nguyễn Văn Minh Triều</strong> (NT), <strong>Ngô Trọng Phúc</strong>, <strong>Nguyễn Phúc Vương</strong>.
+          Toàn bộ dữ liệu được đồng bộ trực tiếp từ các tệp thực nghiệm <code>results/*.json</code>.
+        </p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="themeToggle" type="button">☀️ Sáng / 🌙 Tối</button>
+        <a class="btn primary" href="https://github.com/rtmiue20/AI-Project.git" target="_blank" rel="noopener">
+          GitHub Repository ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card" style="--kpi-color: #38bdf8;">
+        <div class="kpi-label">Cắt giảm Tham số (1024×1024)</div>
+        <div class="kpi-value">-99.22%</div>
+        <div class="kpi-desc">LoRA r=4 chỉ cần 8,192 tham số so với 1,048,576 (Full FT)</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color: #2dd4bf;">
+        <div class="kpi-label">Tiết kiệm VRAM Mô hình 7B</div>
+        <div class="kpi-value">-88.85%</div>
+        <div class="kpi-desc">90.00 GB (Full FT) → 20.42 GB (LoRA) → 10.03 GB (QLoRA)</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color: #a78bfa;">
+        <div class="kpi-label">DistilBERT trên GLUE/SST-2</div>
+        <div class="kpi-value">79.50%</div>
+        <div class="kpi-desc">LoRA r=16 (0.43% LoRA thuần) bám sát Full FT 80.00% (-73.7% RAM)</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color: #f59e0b;">
+        <div class="kpi-label">Nén 4-bit NF4 + Double Quant</div>
+        <div class="kpi-value">4.127 bpp</div>
+        <div class="kpi-desc">Giảm 8.33% RMSE so với INT4 · Cosine Similarity = 0.99577</div>
+      </div>
+    </section>
+
+    <!-- Interactive LoRA Parameter Calculator -->
+    <section class="sim-card">
+      <div class="sim-header">
+        <div>
+          <div class="card-title">Bộ mô phỏng tương tác: Công thức LoRA W' = W₀ + (α/r)·B·A</div>
+          <div class="card-sub">Kéo thanh trượt để quan sát trực tiếp mức giảm tham số khi thay đổi kích thước ma trận (d × k) và hạng r</div>
+        </div>
+        <span class="tag-ok">Zero Inference Latency sau gộp trọng số</span>
+      </div>
+      <div class="sim-controls">
+        <div class="control-group">
+          <label for="dimSlider">Kích thước lớp tuyến tính (d = k) <span id="dimVal">1024 × 1024</span></label>
+          <input id="dimSlider" type="range" min="0" max="5" step="1" value="3" />
+        </div>
+        <div class="control-group">
+          <label for="rankSlider">Hạng phân rã (Rank r) <span id="rankVal">r = 8</span></label>
+          <input id="rankSlider" type="range" min="0" max="6" step="1" value="3" />
+        </div>
+        <div class="control-group">
+          <label for="alphaSlider">Hệ số tỷ lệ (α) <span id="alphaVal">α = 16 (α/r = 2.00)</span></label>
+          <input id="alphaSlider" type="range" min="4" max="64" step="4" value="16" />
+        </div>
+      </div>
+      <div class="sim-stats">
+        <div class="sim-stat">
+          <div class="s-lbl">Tham số Full Fine-tuning (d × k)</div>
+          <div class="s-val" id="simFull">1,048,576</div>
+        </div>
+        <div class="sim-stat">
+          <div class="s-lbl">Tham số LoRA: r × (d + k)</div>
+          <div class="s-val" style="color: var(--accent);" id="simLora">16,384</div>
+        </div>
+        <div class="sim-stat">
+          <div class="s-lbl">Tỷ lệ tham số giữ lại</div>
+          <div class="s-val" style="color: var(--accent-3);" id="simKeep">1.56%</div>
+        </div>
+        <div class="sim-stat">
+          <div class="s-lbl">Tỷ lệ cắt giảm tham số</div>
+          <div class="s-val" style="color: var(--accent-2);" id="simRed">98.44%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Charts Grid -->
+    <section class="charts-grid">
+      <!-- Chart 1: 1024x1024 Parameters -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">1. So sánh Tham số Huấn luyện (Lớp 1024 × 1024)</div>
+            <div class="card-sub">Thang Logarit — Chứng minh cắt giảm 96.88% đến 99.22% tham số</div>
+          </div>
+          <div class="pill-tabs" id="paramScaleTabs">
+            <button class="pill-tab active" data-scale="logarithmic">Log</button>
+            <button class="pill-tab" data-scale="linear">Tuyến tính</button>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartParams"></canvas></div>
+      </div>
+
+      <!-- Chart 2: 7B VRAM Breakdown -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">2. Phân rã VRAM Mô hình 7B (GB)</div>
+            <div class="card-sub">Vì sao giảm 99% tham số ≠ giảm 99% VRAM: Weights & Activations vẫn giữ trên GPU</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartVram"></canvas></div>
+      </div>
+
+      <!-- Chart 3: DistilBERT GLUE/SST-2 Curves -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">3. Hội tụ DistilBERT trên GLUE/SST-2 (3 Epochs, 96 Steps)</div>
+            <div class="card-sub">500 train / 200 eval — So sánh Full FT vs. LoRA r=4 & r=16</div>
+          </div>
+          <div class="pill-tabs" id="hfCurveTabs">
+            <button class="pill-tab active" data-mode="eval_acc">Accuracy</button>
+            <button class="pill-tab" data-mode="train_loss">Train Loss</button>
+            <button class="pill-tab" data-mode="eval_loss">Eval Loss</button>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartHfCurves"></canvas></div>
+      </div>
+
+      <!-- Chart 4: DistilBERT Measured Train State Memory -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">4. Bộ nhớ Trạng thái Thực đo trên DistilBERT (MB)</div>
+            <div class="card-sub">Full FT 1,021.65 MB vs. LoRA ~265–269 MB (tiết kiệm ~74% bộ nhớ huấn luyện)</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartHfMem"></canvas></div>
+      </div>
+
+      <!-- Chart 5: Synthetic r*=8 Convergence -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">5. Thí nghiệm Hạng Nội tại r* = 8 (256 × 256, 150 Steps)</div>
+            <div class="card-sub">Final Validation MSE (Log Scale) — Minh chứng nghẽn hạng tại r=4 &lt; r*</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartSynthetic"></canvas></div>
+      </div>
+
+      <!-- Chart 6: QLoRA 4-bit Quantization -->
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">6. Đối chứng Lượng tử hóa 4-bit (1024 × 1024)</div>
+            <div class="card-sub">Uniform INT4 vs. NF4 Single vs. NF4 + Double Quant (RMSE & Bit/Tham số)</div>
+          </div>
+        </div>
+        <div class="chart-box"><canvas id="chartQlora"></canvas></div>
+      </div>
+    </section>
+
+    <!-- Summary Data Table -->
+    <div class="section-title">Bảng tổng hợp Kết quả Đối chứng DistilBERT (GLUE/SST-2 gốc)</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cấu hình</th>
+            <th class="num">Learning Rate</th>
+            <th class="num">Tham số huấn luyện</th>
+            <th class="num">LoRA thuần</th>
+            <th class="num">Accuracy</th>
+            <th class="num">F1-Score</th>
+            <th class="num">Train State (MB)</th>
+            <th class="num">Thời gian (s)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Full Fine-tuning</strong></td>
+            <td class="num">3e-5</td>
+            <td class="num">66,955,010 (100.00%)</td>
+            <td class="num">—</td>
+            <td class="num"><strong>80.00%</strong></td>
+            <td class="num">0.8039</td>
+            <td class="num">1,021.65 MB</td>
+            <td class="num">98.57s</td>
+          </tr>
+          <tr>
+            <td><strong>LoRA (r = 4, α = 8)</strong></td>
+            <td class="num">3e-4</td>
+            <td class="num">665,858 (0.98%)</td>
+            <td class="num">73,728 (0.11%)</td>
+            <td class="num">78.00%</td>
+            <td class="num">0.7822</td>
+            <td class="num" style="color: var(--accent-2);"><strong>265.57 MB (-74.0%)</strong></td>
+            <td class="num">66.02s</td>
+          </tr>
+          <tr>
+            <td><strong>LoRA (r = 16, α = 32)</strong></td>
+            <td class="num">3e-4</td>
+            <td class="num">887,042 (1.31%)</td>
+            <td class="num">294,912 (0.43%)</td>
+            <td class="num" style="color: var(--accent);"><strong>79.50%</strong></td>
+            <td class="num">0.7897</td>
+            <td class="num" style="color: var(--accent-2);"><strong>268.95 MB (-73.7%)</strong></td>
+            <td class="num">72.15s</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Matplotlib 300 DPI Gallery -->
+    <div class="section-title">Thư viện 6 Biểu đồ 300 DPI xuất từ Mã nguồn Python (Bấm để phóng to)</div>
+    <section class="gallery-grid">
+      <div class="fig-card" onclick="openLightbox('figures/lora_architecture.png')">
+        <img src="figures/lora_architecture.png" alt="Kiến trúc LoRA" />
+        <div class="fig-caption"><strong>Hình 1: Kiến trúc LoRA & Gộp trọng số</strong>src/plot_architecture.py</div>
+      </div>
+      <div class="fig-card" onclick="openLightbox('figures/lora_vs_qlora.png')">
+        <img src="figures/lora_vs_qlora.png" alt="So sánh LoRA vs QLoRA" />
+        <div class="fig-caption"><strong>Hình 2: Kiến trúc & Luồng tính toán LoRA vs QLoRA</strong>src/plot_architecture.py</div>
+      </div>
+      <div class="fig-card" onclick="openLightbox('figures/params_comparison.png')">
+        <img src="figures/params_comparison.png" alt="So sánh tham số 1024x1024" />
+        <div class="fig-caption"><strong>Hình 3: So sánh tham số lớp 1024 × 1024</strong>src/calculate_parameters.py</div>
+      </div>
+      <div class="fig-card" onclick="openLightbox('figures/vram_breakdown.png')">
+        <img src="figures/vram_breakdown.png" alt="Phân rã VRAM 7B" />
+        <div class="fig-caption"><strong>Hình 4: Phân rã VRAM lý thuyết mô hình 7B</strong>src/calculate_parameters.py</div>
+      </div>
+      <div class="fig-card" onclick="openLightbox('figures/loss_convergence.png')">
+        <img src="figures/loss_convergence.png" alt="Hội tụ hạng nội tại r*=8" />
+        <div class="fig-caption"><strong>Hình 5: Đường cong hội tụ hạng nội tại r* = 8</strong>src/train_synthetic.py</div>
+      </div>
+      <div class="fig-card" onclick="openLightbox('figures/hf_peft_convergence.png')">
+        <img src="figures/hf_peft_convergence.png" alt="Thực nghiệm DistilBERT GLUE/SST-2" />
+        <div class="fig-caption"><strong>Hình 6: Thực nghiệm DistilBERT trên GLUE/SST-2</strong>src/train_hf_peft.py</div>
+      </div>
+    </section>
+
+    <footer>
+      Đề tài S08 (UEH · INF509042 · Nhóm 7) — Mã nguồn mở tại
+      <a href="https://github.com/rtmiue20/AI-Project.git" target="_blank" rel="noopener">github.com/rtmiue20/AI-Project</a>
+    </footer>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div class="lightbox" id="lightbox" onclick="closeLightbox()">
+    <img id="lightboxImg" src="" alt="Preview" />
+  </div>
+
+  <script>
+    // Embedded verified metrics from results/*.json
+    const DATA = {
+      params: [
+        { label: 'Full FT', val: 1048576, red: '0.00%' },
+        { label: 'LoRA (r=4)', val: 8192, red: '99.22%' },
+        { label: 'LoRA (r=8)', val: 16384, red: '98.44%' },
+        { label: 'LoRA (r=16)', val: 32768, red: '96.88%' }
+      ],
+      vram: {
+        labels: ['Full FT (FP16)', 'LoRA (FP16, 0.5%)', 'QLoRA (NF4 + DQ)'],
+        weights: [14.0, 14.07, 3.68],
+        grads: [14.0, 0.07, 0.07],
+        optim: [56.0, 0.28, 0.28],
+        acts: [6.0, 6.0, 6.0]
+      },
+      hf: {
+        epochs: ['Epoch 1', 'Epoch 2', 'Epoch 3'],
+        eval_acc: {
+          full: [51.5, 80.5, 80.0],
+          r4: [74.5, 79.5, 78.0],
+          r16: [79.5, 79.5, 79.5]
+        },
+        train_loss: {
+          full: [0.6785, 0.4753, 0.2874],
+          r4: [0.6649, 0.5058, 0.3705],
+          r16: [0.6513, 0.4144, 0.3553]
+        },
+        eval_loss: {
+          full: [0.6510, 0.4526, 0.4160],
+          r4: [0.6015, 0.4551, 0.4182],
+          r16: [0.5271, 0.4367, 0.4199]
+        },
+        mem: {
+          labels: ['Full Fine-tuning', 'LoRA (r=4)', 'LoRA (r=16)'],
+          weights: [255.41, 257.95, 258.80],
+          grads: [255.41, 2.54, 3.38],
+          optim: [510.83, 5.08, 6.77]
+        }
+      },
+      synthetic: {
+        labels: ['Full FT (100%)', 'LoRA r=4 (3.02%)', 'LoRA r=8 (5.86%)', 'LoRA r=16 (11.07%)'],
+        valMse: [0.011912, 3.581031, 0.000339, 0.000249]
+      },
+      qlora: {
+        labels: ['Uniform INT4', 'NF4 Single Quant', 'NF4 + Double Quant'],
+        rmse: [0.002008, 0.001841, 0.001841],
+        bpp: [4.500, 4.500, 4.127]
+      }
+    };
+
+    const charts = {};
+
+    function getThemeColors() {
+      const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      return {
+        text: dark ? '#cbd5e1' : '#334155',
+        grid: dark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(15, 23, 42, 0.08)'
+      };
+    }
+
+    function baseOptions(yTitle, yType = 'linear') {
+      const c = getThemeColors();
+      return {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: c.text, font: { family: 'Inter', size: 12 } } }
+        },
+        scales: {
+          x: { ticks: { color: c.text }, grid: { color: c.grid } },
+          y: {
+            type: yType,
+            title: { display: true, text: yTitle, color: c.text, font: { weight: '600' } },
+            ticks: { color: c.text },
+            grid: { color: c.grid }
+          }
+        }
+      };
+    }
+
+    function initCharts() {
+      // 1. Parameters 1024x1024
+      charts.params = new Chart(document.getElementById('chartParams'), {
+        type: 'bar',
+        data: {
+          labels: DATA.params.map(d => d.label),
+          datasets: [{
+            label: 'Tham số huấn luyện',
+            data: DATA.params.map(d => d.val),
+            backgroundColor: ['#64748b', '#38bdf8', '#2dd4bf', '#a78bfa'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          ...baseOptions('Số lượng tham số', 'logarithmic'),
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => {
+                  const item = DATA.params[ctx.dataIndex];
+                  return ` ${item.val.toLocaleString()} tham số (Giảm ${item.red})`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // 2. 7B VRAM Stacked Bar
+      const vramOpts = baseOptions('Bộ nhớ VRAM (GB)');
+      vramOpts.scales.x.stacked = true;
+      vramOpts.scales.y.stacked = true;
+      charts.vram = new Chart(document.getElementById('chartVram'), {
+        type: 'bar',
+        data: {
+          labels: DATA.vram.labels,
+          datasets: [
+            { label: 'Weights (GB)', data: DATA.vram.weights, backgroundColor: '#38bdf8', borderRadius: 4 },
+            { label: 'Gradients (GB)', data: DATA.vram.grads, backgroundColor: '#2dd4bf', borderRadius: 4 },
+            { label: 'AdamW FP32 (GB)', data: DATA.vram.optim, backgroundColor: '#fb7185', borderRadius: 4 },
+            { label: 'Activations (GB)', data: DATA.vram.acts, backgroundColor: '#f59e0b', borderRadius: 4 }
+          ]
+        },
+        options: vramOpts
+      });
+
+      // 3. DistilBERT GLUE/SST-2 Curves
+      charts.hfCurves = new Chart(document.getElementById('chartHfCurves'), {
+        type: 'line',
+        data: {
+          labels: DATA.hf.epochs,
+          datasets: [
+            { label: 'Full Fine-tuning', data: DATA.hf.eval_acc.full, borderColor: '#94a3b8', backgroundColor: '#94a3b8', borderDash: [6, 4], tension: 0.25, pointRadius: 5, borderWidth: 2.5 },
+            { label: 'LoRA (r=4, α=8)', data: DATA.hf.eval_acc.r4, borderColor: '#2dd4bf', backgroundColor: '#2dd4bf', tension: 0.25, pointRadius: 5, borderWidth: 2.8 },
+            { label: 'LoRA (r=16, α=32)', data: DATA.hf.eval_acc.r16, borderColor: '#38bdf8', backgroundColor: '#38bdf8', tension: 0.25, pointRadius: 5, borderWidth: 2.8 }
+          ]
+        },
+        options: baseOptions('Validation Accuracy (%)')
+      });
+
+      // 4. DistilBERT Measured Train State Memory
+      const hfMemOpts = baseOptions('Bộ nhớ trạng thái thực đo (MB)');
+      hfMemOpts.scales.x.stacked = true;
+      hfMemOpts.scales.y.stacked = true;
+      charts.hfMem = new Chart(document.getElementById('chartHfMem'), {
+        type: 'bar',
+        data: {
+          labels: DATA.hf.mem.labels,
+          datasets: [
+            { label: 'Weights (MB)', data: DATA.hf.mem.weights, backgroundColor: '#38bdf8', borderRadius: 4 },
+            { label: 'Gradients (MB)', data: DATA.hf.mem.grads, backgroundColor: '#2dd4bf', borderRadius: 4 },
+            { label: 'Optimizer States (MB)', data: DATA.hf.mem.optim, backgroundColor: '#fb7185', borderRadius: 4 }
+          ]
+        },
+        options: hfMemOpts
+      });
+
+      // 5. Synthetic r*=8 Val MSE (Log)
+      charts.synthetic = new Chart(document.getElementById('chartSynthetic'), {
+        type: 'bar',
+        data: {
+          labels: DATA.synthetic.labels,
+          datasets: [{
+            label: 'Final Validation MSE',
+            data: DATA.synthetic.valMse,
+            backgroundColor: ['#64748b', '#fb7185', '#2dd4bf', '#38bdf8'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          ...baseOptions('Validation MSE (Log Scale)', 'logarithmic'),
+          plugins: { legend: { display: false } }
+        }
+      });
+
+      // 6. QLoRA 4-bit Dual Axis
+      const c = getThemeColors();
+      charts.qlora = new Chart(document.getElementById('chartQlora'), {
+        type: 'bar',
+        data: {
+          labels: DATA.qlora.labels,
+          datasets: [
+            {
+              label: 'RMSE (thấp hơn tốt hơn)',
+              data: DATA.qlora.rmse,
+              backgroundColor: ['#fb7185', '#2dd4bf', '#38bdf8'],
+              borderRadius: 8,
+              yAxisID: 'y'
+            },
+            {
+              label: 'Bit / tham số (bpp)',
+              type: 'line',
+              data: DATA.qlora.bpp,
+              borderColor: '#f59e0b',
+              backgroundColor: '#f59e0b',
+              borderWidth: 3,
+              pointRadius: 6,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: c.text } } },
+          scales: {
+            x: { ticks: { color: c.text }, grid: { color: c.grid } },
+            y: {
+              position: 'left',
+              min: 0.0016,
+              max: 0.00215,
+              title: { display: true, text: 'RMSE', color: c.text },
+              ticks: { color: c.text },
+              grid: { color: c.grid }
+            },
+            y1: {
+              position: 'right',
+              min: 3.8,
+              max: 4.8,
+              title: { display: true, text: 'Bits / Param (bpp)', color: '#f59e0b' },
+              ticks: { color: '#f59e0b' },
+              grid: { drawOnChartArea: false }
+            }
+          }
+        }
+      });
+    }
+
+    // Scale toggle for Chart 1
+    document.querySelectorAll('#paramScaleTabs .pill-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#paramScaleTabs .pill-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        charts.params.options.scales.y.type = btn.dataset.scale;
+        charts.params.update();
+      });
+    });
+
+    // Mode toggle for Chart 3
+    document.querySelectorAll('#hfCurveTabs .pill-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#hfCurveTabs .pill-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const mode = btn.dataset.mode;
+        const src = DATA.hf[mode];
+        charts.hfCurves.data.datasets[0].data = src.full;
+        charts.hfCurves.data.datasets[1].data = src.r4;
+        charts.hfCurves.data.datasets[2].data = src.r16;
+        charts.hfCurves.options.scales.y.title.text =
+          mode === 'eval_acc' ? 'Validation Accuracy (%)' :
+          mode === 'train_loss' ? 'Training Loss' : 'Validation Loss';
+        charts.hfCurves.update();
+      });
+    });
+
+    // Interactive LoRA Simulator
+    const DIMS = [256, 512, 768, 1024, 2048, 4096];
+    const RANKS = [1, 2, 4, 8, 16, 32, 64];
+    function updateSimulator() {
+      const d = DIMS[Number(document.getElementById('dimSlider').value)];
+      const r = RANKS[Number(document.getElementById('rankSlider').value)];
+      const a = Number(document.getElementById('alphaSlider').value);
+      const full = d * d;
+      const lora = r * (d + d);
+      const keep = (lora / full) * 100;
+      const red = 100 - keep;
+      document.getElementById('dimVal').textContent = `${d} × ${d}`;
+      document.getElementById('rankVal').textContent = `r = ${r}`;
+      document.getElementById('alphaVal').textContent = `α = ${a} (α/r = ${(a / r).toFixed(2)})`;
+      document.getElementById('simFull').textContent = full.toLocaleString();
+      document.getElementById('simLora').textContent = lora.toLocaleString();
+      document.getElementById('simKeep').textContent = `${keep.toFixed(2)}%`;
+      document.getElementById('simRed').textContent = `${red.toFixed(2)}%`;
+    }
+    ['dimSlider', 'rankSlider', 'alphaSlider'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateSimulator);
+    });
+
+    // Theme toggle
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme');
+      document.documentElement.setAttribute('data-theme', cur === 'dark' ? 'light' : 'dark');
+      const c = getThemeColors();
+      Object.values(charts).forEach(ch => {
+        if (ch.options.plugins?.legend?.labels) ch.options.plugins.legend.labels.color = c.text;
+        Object.values(ch.options.scales || {}).forEach(sc => {
+          if (sc.ticks && sc.ticks.color !== '#f59e0b') sc.ticks.color = c.text;
+          if (sc.title && sc.title.color !== '#f59e0b') sc.title.color = c.text;
+          if (sc.grid) sc.grid.color = c.grid;
+        });
+        ch.update();
+      });
+    });
+
+    // Lightbox
+    function openLightbox(src) {
+      document.getElementById('lightboxImg').src = src;
+      document.getElementById('lightbox').classList.add('open');
+    }
+    function closeLightbox() {
+      document.getElementById('lightbox').classList.remove('open');
+    }
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+    initCharts();
+    updateSimulator();
+  </script>
+</body>
+</html>
