@@ -94,6 +94,38 @@ class TestLoRALinear(unittest.TestCase):
             y_after = self.layer(self.x)
         self.assertTrue(torch.allclose(y_before, y_after, atol=1e-6))
 
+    def test_from_linear_preserves_weights_and_freezes_base(self) -> None:
+        """Wrapping an existing nn.Linear via from_linear must copy and freeze its weights."""
+        base = torch.nn.Linear(64, 128, bias=True)
+        wrapped = LoRALinear.from_linear(base, r=4, alpha=8.0)
+        wrapped.eval()
+        base.eval()
+
+        self.assertFalse(wrapped.base_layer.weight.requires_grad)
+        self.assertIsNotNone(wrapped.base_layer.bias)
+        assert wrapped.base_layer.bias is not None
+        self.assertFalse(wrapped.base_layer.bias.requires_grad)
+        self.assertTrue(torch.allclose(wrapped.base_layer.weight, base.weight, atol=1e-6))
+        with torch.no_grad():
+            self.assertTrue(torch.allclose(wrapped(self.x), base(self.x), atol=1e-6))
+
+    def test_rank_zero_behaves_as_frozen_base_linear(self) -> None:
+        """When r=0, LoRALinear must have 0 trainable params and match base_layer output."""
+        layer_r0 = LoRALinear(in_features=64, out_features=128, r=0, alpha=16.0, bias=True)
+        layer_r0.eval()
+        self.assertEqual(layer_r0.trainable_parameters(), 0)
+        self.assertIsNone(layer_r0.lora_A)
+        self.assertIsNone(layer_r0.lora_B)
+        with torch.no_grad():
+            self.assertTrue(torch.allclose(layer_r0(self.x), layer_r0.base_layer(self.x), atol=1e-6))
+
+    def test_invalid_hyperparameters_raise_value_error(self) -> None:
+        """Negative rank or non-positive alpha (when r > 0) must raise ValueError."""
+        with self.assertRaises(ValueError):
+            LoRALinear(in_features=64, out_features=128, r=-1, alpha=16.0)
+        with self.assertRaises(ValueError):
+            LoRALinear(in_features=64, out_features=128, r=4, alpha=0.0)
+
 
 class TestCalculateParameters(unittest.TestCase):
     """Test exact parameter counts and reduction ratios for 1024x1024 matrix."""

@@ -107,10 +107,11 @@
 *(Người trình bày: Ngô Trọng Phúc)*
 - **Thiết lập:** Tinh chỉnh `distilbert-base-uncased` phân loại cảm xúc SST-2 (`q_lin`, `v_lin`).
 - **So sánh 3 cấu hình:** Full Fine-tuning vs. LoRA ($r=4$) vs. LoRA ($r=16$).
-- **Điểm nhấn kết quả:**
-  - LoRA chỉ huấn luyện tỷ lệ rất nhỏ tham số so với Full Fine-tuning.
-  - Độ chính xác (Accuracy / F1) bám sát Full Fine-tuning và hội tụ ổn định.
-- *Biểu đồ thực nghiệm:* `figures/hf_peft_convergence.png` *(Cập nhật số liệu đo đạc thực tế khi trình chiếu).*
+- **Điểm nhấn kết quả (mẫu cân bằng SST-2, 2 epochs trên CPU):**
+  - **Full Fine-tuning:** `66,955,010` tham số (`100.00%`) $\rightarrow$ Accuracy `60.00%`, F1 `0.3333`.
+  - **LoRA ($r=4, \alpha=8$):** `665,858` tham số (**`0.98%`**) $\rightarrow$ Accuracy **`97.50%`**, F1 **`0.9744`**, tốc độ nhanh hơn ~1.8x.
+  - **LoRA ($r=16, \alpha=32$):** `887,042` tham số (`1.31%`) $\rightarrow$ Accuracy `90.00%`, F1 `0.8889`.
+- *Biểu đồ thực nghiệm:* `figures/hf_peft_convergence.png`
 
 ---
 
