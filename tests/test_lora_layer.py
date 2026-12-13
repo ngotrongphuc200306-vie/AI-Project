@@ -14,6 +14,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from src.calculate_parameters import analyze_linear_layer
 from src.lora_layer import LoRALinear
+from src.qlora_demo import quantize_int4_blockwise, quantize_nf4_blockwise
 
 
 class TestLoRALinear(unittest.TestCase):
@@ -145,6 +146,27 @@ class TestCalculateParameters(unittest.TestCase):
 
         self.assertEqual(by_method["LoRA (r=16)"]["trainable_params"], 32_768)
         self.assertAlmostEqual(by_method["LoRA (r=16)"]["reduction_pct"], 96.88, places=2)
+
+
+class TestQLoRASimulation(unittest.TestCase):
+    """Test NF4 vs Uniform INT4 accuracy and Double Quantization bit savings."""
+
+    def test_nf4_outperforms_int4_and_double_quant_saves_bits(self) -> None:
+        torch.manual_seed(42)
+        w = torch.randn(256, 256, dtype=torch.float32) * 0.02
+
+        _, st_int4 = quantize_int4_blockwise(w, blocksize=64)
+        _, st_nf4 = quantize_nf4_blockwise(w, blocksize=64, double_quant=False)
+        _, st_dq = quantize_nf4_blockwise(w, blocksize=64, double_quant=True, dq_blocksize=256)
+
+        # NF4 must yield lower quantization error than uniform INT4 on Gaussian weights
+        self.assertLess(st_nf4["rmse"], st_int4["rmse"])
+        self.assertGreater(st_nf4["cosine_similarity"], st_int4["cosine_similarity"])
+
+        # Double quantization saves ~0.373 bpp with negligible MSE increase
+        self.assertAlmostEqual(st_nf4["bits_per_param"] - st_dq["bits_per_param"], 0.373, places=3)
+        self.assertGreaterEqual(st_dq["mse"], st_nf4["mse"])
+        self.assertLess(abs(st_dq["rmse"] - st_nf4["rmse"]), 1e-5)
 
 
 if __name__ == "__main__":
